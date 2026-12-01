@@ -1,5 +1,5 @@
 // Change version to force cache replacement on all clients
-const CACHE_NAME = 'app-cache-v125-v2.7.47';
+const CACHE_NAME = 'app-cache-v125-v2.7.49';
 const SOUNDFONT_CACHE = 'realsheet-soundfonts-v1';
 const NETWORK_TIMEOUT_MS = 3000;   // max wait for network on static files
 const OFFLINE_WINDOW_MS = 15000;   // after a failure, serve from cache first for this long
@@ -167,6 +167,67 @@ const PRECACHE_URLS = [
   'soundfont/acoustic_grand_piano-mp3/Gb5.mp3',
   'soundfont/acoustic_grand_piano-mp3/Gb6.mp3',
   'soundfont/acoustic_grand_piano-mp3/Gb7.mp3',
+  'soundfont/percussion-mp3/A1.mp3',
+  'soundfont/percussion-mp3/A2.mp3',
+  'soundfont/percussion-mp3/A3.mp3',
+  'soundfont/percussion-mp3/A4.mp3',
+  'soundfont/percussion-mp3/A5.mp3',
+  'soundfont/percussion-mp3/Ab1.mp3',
+  'soundfont/percussion-mp3/Ab2.mp3',
+  'soundfont/percussion-mp3/Ab3.mp3',
+  'soundfont/percussion-mp3/Ab4.mp3',
+  'soundfont/percussion-mp3/Ab5.mp3',
+  'soundfont/percussion-mp3/B1.mp3',
+  'soundfont/percussion-mp3/B2.mp3',
+  'soundfont/percussion-mp3/B3.mp3',
+  'soundfont/percussion-mp3/B4.mp3',
+  'soundfont/percussion-mp3/B5.mp3',
+  'soundfont/percussion-mp3/Bb1.mp3',
+  'soundfont/percussion-mp3/Bb2.mp3',
+  'soundfont/percussion-mp3/Bb3.mp3',
+  'soundfont/percussion-mp3/Bb4.mp3',
+  'soundfont/percussion-mp3/Bb5.mp3',
+  'soundfont/percussion-mp3/C2.mp3',
+  'soundfont/percussion-mp3/C3.mp3',
+  'soundfont/percussion-mp3/C4.mp3',
+  'soundfont/percussion-mp3/C5.mp3',
+  'soundfont/percussion-mp3/C6.mp3',
+  'soundfont/percussion-mp3/D2.mp3',
+  'soundfont/percussion-mp3/D3.mp3',
+  'soundfont/percussion-mp3/D4.mp3',
+  'soundfont/percussion-mp3/D5.mp3',
+  'soundfont/percussion-mp3/D6.mp3',
+  'soundfont/percussion-mp3/Db2.mp3',
+  'soundfont/percussion-mp3/Db3.mp3',
+  'soundfont/percussion-mp3/Db4.mp3',
+  'soundfont/percussion-mp3/Db5.mp3',
+  'soundfont/percussion-mp3/Db6.mp3',
+  'soundfont/percussion-mp3/E1.mp3',
+  'soundfont/percussion-mp3/E2.mp3',
+  'soundfont/percussion-mp3/E3.mp3',
+  'soundfont/percussion-mp3/E4.mp3',
+  'soundfont/percussion-mp3/E5.mp3',
+  'soundfont/percussion-mp3/Eb1.mp3',
+  'soundfont/percussion-mp3/Eb2.mp3',
+  'soundfont/percussion-mp3/Eb3.mp3',
+  'soundfont/percussion-mp3/Eb4.mp3',
+  'soundfont/percussion-mp3/Eb5.mp3',
+  'soundfont/percussion-mp3/Eb6.mp3',
+  'soundfont/percussion-mp3/F1.mp3',
+  'soundfont/percussion-mp3/F2.mp3',
+  'soundfont/percussion-mp3/F3.mp3',
+  'soundfont/percussion-mp3/F4.mp3',
+  'soundfont/percussion-mp3/F5.mp3',
+  'soundfont/percussion-mp3/G1.mp3',
+  'soundfont/percussion-mp3/G2.mp3',
+  'soundfont/percussion-mp3/G3.mp3',
+  'soundfont/percussion-mp3/G4.mp3',
+  'soundfont/percussion-mp3/G5.mp3',
+  'soundfont/percussion-mp3/Gb1.mp3',
+  'soundfont/percussion-mp3/Gb2.mp3',
+  'soundfont/percussion-mp3/Gb3.mp3',
+  'soundfont/percussion-mp3/Gb4.mp3',
+  'soundfont/percussion-mp3/Gb5.mp3',
 ];
 //  'manifest.json',
 
@@ -247,6 +308,12 @@ self.addEventListener('fetch', (event) => {
   const inScope = url.pathname.startsWith(SCOPE_PATH) || url.pathname === TT_SCRIPT_PATH;
   if (!inScope) return;
 
+  // Soundfonts locaux (et repli pour instruments MIDI secondaires hors piano)
+  if (url.pathname.startsWith(SCOPE_PATH + 'soundfont/')) {
+    event.respondWith(handleLocalSoundfont(event, url));
+    return;
+  }
+
   // proxy.php: don't intercept at all. The browser talks to the network directly,
   // so nothing is cached and the SW adds no timeouts or fake responses.
   if (url.pathname.includes('proxy.php')) return;
@@ -254,6 +321,37 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(handleStatic(event, url));
 });
+
+async function handleLocalSoundfont(event, url) {
+  const cache = await caches.open(CACHE_NAME);
+  const key = new Request(url.origin + url.pathname);
+  const hit = await cache.match(key, { ignoreVary: true });
+  if (hit) return hit;
+
+  const rel = url.pathname.slice((SCOPE_PATH + 'soundfont/').length);
+  const sfCache = await caches.open(SOUNDFONT_CACHE);
+  const remoteUrl = 'https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/' + rel;
+  const sfHit = await sfCache.match(remoteUrl);
+  if (sfHit) return sfHit;
+
+  if (!self.navigator || self.navigator.onLine !== false) {
+    try {
+      const res = await fetchWithTimeout(new Request(remoteUrl, { mode: 'cors' }), NETWORK_TIMEOUT_MS);
+      if (res && res.ok) {
+        sfCache.put(remoteUrl, res.clone());
+        return res;
+      }
+    } catch (e) {}
+  }
+
+  // Repli hors ligne vers le piano local pour garantir la lecture de tout instrument MIDI
+  const noteFile = rel.split('/').pop();
+  if (noteFile) {
+    const pianoHit = await cache.match(new Request(SCOPE_PATH + 'soundfont/acoustic_grand_piano-mp3/' + noteFile), { ignoreVary: true });
+    if (pianoHit) return pianoHit;
+  }
+  return Response.error();
+}
 
 async function handleSoundfont(req) {
   const cache = await caches.open(SOUNDFONT_CACHE);
