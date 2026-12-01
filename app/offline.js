@@ -68,38 +68,44 @@
         if (!running || durSec <= 0) return;
         var freq = midiToFreq(midiPitch);
         var vel = Math.max(0.05, Math.min(1, (velocity || 90) / 127));
-        var peak = 0.16 * vel;
+        var peak = 0.22 * vel;
 
         var osc1 = ctx.createOscillator();
         var osc2 = ctx.createOscillator();
+        var filter = ctx.createBiquadFilter();
         var gain = ctx.createGain();
 
         osc1.type = 'triangle';
         osc1.frequency.setValueAtTime(freq, startSec);
         osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(freq * 2, startSec);
+        osc2.frequency.setValueAtTime(freq, startSec);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(Math.min(4000, Math.max(900, freq * 5)), startSec);
+        filter.frequency.exponentialRampToValueAtTime(Math.min(1800, Math.max(450, freq * 2)), startSec + durSec);
 
         var osc2Gain = ctx.createGain();
-        osc2Gain.gain.setValueAtTime(0.22, startSec);
+        osc2Gain.gain.setValueAtTime(0.45, startSec);
 
-        var attack = Math.min(0.015, durSec * 0.2);
-        var release = Math.min(0.08, durSec * 0.35);
+        var attack = Math.min(0.012, durSec * 0.15);
+        var release = Math.min(0.12, durSec * 0.4);
         var sustainAt = Math.max(startSec + attack, startSec + durSec - release);
 
         gain.gain.setValueAtTime(0.0001, startSec);
         gain.gain.linearRampToValueAtTime(peak, startSec + attack);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.65), sustainAt);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.55), sustainAt);
         gain.gain.exponentialRampToValueAtTime(0.0001, startSec + durSec);
 
-        osc1.connect(gain);
+        osc1.connect(filter);
         osc2.connect(osc2Gain);
-        osc2Gain.connect(gain);
+        osc2Gain.connect(filter);
+        filter.connect(gain);
         gain.connect(dest);
 
         osc1.start(startSec);
         osc2.start(startSec);
-        osc1.stop(startSec + durSec + 0.02);
-        osc2.stop(startSec + durSec + 0.02);
+        osc1.stop(startSec + durSec + 0.03);
+        osc2.stop(startSec + durSec + 0.03);
 
         activeNodes.push(osc1, osc2);
       }
@@ -146,6 +152,9 @@
               }
             }
           }
+
+          // Trier chronologiquement toutes les pistes (mélodie + accords d'accompagnement)
+          notes.sort(function (a, b) { return a.startSec - b.startSec; });
 
           // Planification par fenêtres pour éviter de saturer WebAudio sur les longs morceaux
           var LOOKAHEAD_SEC = 4.0;
