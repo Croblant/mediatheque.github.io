@@ -1,5 +1,6 @@
 // Change version to force cache replacement on all clients
-const CACHE_NAME = 'app-cache-v124-v2.7.33';
+const CACHE_NAME = 'app-cache-v125-v2.7.39';
+const SOUNDFONT_CACHE = 'realsheet-soundfonts-v1';
 const NETWORK_TIMEOUT_MS = 3000;   // max wait for network on static files
 const OFFLINE_WINDOW_MS = 15000;   // after a failure, serve from cache first for this long
 
@@ -17,10 +18,12 @@ let offlineUntil = 0;
 const PRECACHE_URLS = [
   './',
   'main.html',
+  'manifest.json',
   'css/player.css',
   'main.js',
   'abceditor.js',
   'rs-extras.js',
+  'offline.js',
   'custom-tunebook.js',
   'emptylines.js',
   'chordnames.js',
@@ -70,6 +73,7 @@ const PRECACHE_URLS = [
   'img/hide-lyrics.png',
   'img/show-lyrics.png',
   'lang.json',
+  'lang.json.js',
   'font/roboto-latin.woff2',
   'font/roboto-500-latin.woff2',
   'font/Barlow-Condensed-Regular.woff2',
@@ -104,7 +108,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(
-      keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      keys
+        .filter((key) => key !== CACHE_NAME && key !== SOUNDFONT_CACHE)
+        .map((key) => caches.delete(key))
     );
     await self.clients.claim();
   })());
@@ -119,6 +125,13 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+
+  // Cache-first pour les notes SoundFont (audio hors ligne après première écoute)
+  if (url.hostname === 'paulrosen.github.io' && url.pathname.includes('/midi-js-soundfonts/')) {
+    event.respondWith(handleSoundfont(req));
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   // Inside /app/, plus the one out-of-scope file we need offline (tricktrack.js)
@@ -133,6 +146,24 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(handleStatic(event, url));
 });
 
+async function handleSoundfont(req) {
+  const cache = await caches.open(SOUNDFONT_CACHE);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  if (self.navigator && self.navigator.onLine === false) {
+    return Response.error();
+  }
+  try {
+    const res = await fetchWithTimeout(req, NETWORK_TIMEOUT_MS);
+    if (res && (res.ok || res.type === 'opaque')) {
+      cache.put(req, res.clone());
+    }
+    return res;
+  } catch (err) {
+    return Response.error();
+  }
+}
+
 async function handleStatic(event, url) {
   const req = event.request;
   const cache = await caches.open(CACHE_NAME);
@@ -140,10 +171,13 @@ async function handleStatic(event, url) {
   const key = new Request(url.origin + url.pathname);
   const fromCache = () => cache.match(key, { ignoreVary: true });
 
-  // Circuit breaker: recently offline -> answer from cache right away
-  if (Date.now() < offlineUntil) {
+  // Hors ligne immédiat ou circuit breaker : répondre depuis le cache sans attendre 3 s
+  if ((self.navigator && self.navigator.onLine === false) || Date.now() < offlineUntil) {
     const hit = await fromCache();
     if (hit) return hit;
+    if (url.pathname === TT_SCRIPT_PATH) {
+      return new Response('', { status: 200, headers: { 'Content-Type': 'application/javascript' } });
+    }
   }
 
   try {

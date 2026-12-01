@@ -1944,3 +1944,25 @@ body.rs-abc-edit-mode #rsAbcEditDock {
   #rsAbcEditBar { gap: 4px; padding: 6px 6px; }
   .rs-abc-edit-action { padding: 6px 8px; gap: 4px; font-size: 13px; }
 }
+
+.rs-offline-badge {
+  position: fixed;
+  right: 10px;
+  bottom: 10px;
+  z-index: 60;
+  display: none;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.82);
+  color: #f9fafb;
+  font-family: 'Roboto', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+@media print {
+  .rs-offline-badge { display: none !important; }
+}
