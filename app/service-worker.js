@@ -1,5 +1,5 @@
 // Change version to force cache replacement on all clients
-const CACHE_NAME = 'app-cache-v125-v2.7.39';
+const CACHE_NAME = 'app-cache-v125-v2.7.40';
 const SOUNDFONT_CACHE = 'realsheet-soundfonts-v1';
 const NETWORK_TIMEOUT_MS = 3000;   // max wait for network on static files
 const OFFLINE_WINDOW_MS = 15000;   // after a failure, serve from cache first for this long
@@ -16,7 +16,6 @@ let offlineUntil = 0;
 
 // All URLs are relative to the SW script location
 const PRECACHE_URLS = [
-  './',
   'main.html',
   'manifest.json',
   'css/player.css',
@@ -91,15 +90,37 @@ function fetchWithTimeout(request, timeoutMs) {
     .finally(() => clearTimeout(timeoutId));
 }
 
-// INSTALL: all-or-nothing precache, bypassing the HTTP cache.
-// If any file fails, install fails and the previous SW/cache stays in charge.
+// INSTALL: precache main.html (et son alias './') puis chaque ressource statique.
+// Un asset secondaire manquant ne bloque plus toute l'installation du Service Worker.
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await Promise.all(
-      PRECACHE_URLS.map((url) => cache.add(new Request(url, { cache: 'reload' })))
+    // 1) Coquille principale (obligatoire) : main.html + alias './'
+    const shellReq = new Request('main.html', { cache: 'reload' });
+    const shellRes = await fetch(shellReq);
+    if (!shellRes || !shellRes.ok) {
+      throw new Error('Failed to precache main.html: ' + (shellRes && shellRes.status));
+    }
+    await cache.put(new Request('main.html'), shellRes.clone());
+    await cache.put(new Request('./'), shellRes.clone());
+
+    // 2) Ressources statiques restantes
+    const rest = PRECACHE_URLS.filter((u) => u !== 'main.html');
+    await Promise.allSettled(
+      rest.map(async (url) => {
+        try {
+          const res = await fetch(new Request(url, { cache: 'reload' }));
+          if (res && res.ok) {
+            await cache.put(new Request(url), res);
+          } else {
+            console.warn('SW precache skipped:', url, res && res.status);
+          }
+        } catch (err) {
+          console.warn('SW precache error:', url, err);
+        }
+      })
     );
-    await self.skipWaiting(); // only after a complete precache
+    await self.skipWaiting();
   })());
 });
 
@@ -175,6 +196,10 @@ async function handleStatic(event, url) {
   if ((self.navigator && self.navigator.onLine === false) || Date.now() < offlineUntil) {
     const hit = await fromCache();
     if (hit) return hit;
+    if (req.mode === 'navigate') {
+      const shell = await cache.match(SHELL_URL, { ignoreVary: true });
+      if (shell) return shell;
+    }
     if (url.pathname === TT_SCRIPT_PATH) {
       return new Response('', { status: 200, headers: { 'Content-Type': 'application/javascript' } });
     }
