@@ -268,10 +268,59 @@
     }, true);
   }
 
+  function hookSystemUpdateButton() {
+    document.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('#systemUpdateButton') : null;
+      if (!btn) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+
+      if (navigator.onLine === false) {
+        window.alert(isFrenchUi()
+          ? 'Connexion Internet requise pour mettre à jour l’application.'
+          : 'An internet connection is required to update the app.');
+        return;
+      }
+
+      var origHtml = btn.innerHTML;
+      btn.innerHTML = '<u>' + (isFrenchUi() ? 'Mise à jour en cours…' : 'Updating…') + '</u>';
+
+      var tasks = [];
+      try {
+        if ('caches' in window && caches.keys) {
+          tasks.push(caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (k) {
+              // Conserver les SoundFonts déjà téléchargés, purger tous les caches de l'app
+              if (k.indexOf('soundfonts') !== -1) return Promise.resolve();
+              return caches.delete(k);
+            }));
+          }));
+        }
+      } catch (e) {}
+
+      try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+          tasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+            return Promise.all(regs.map(function (r) { return r.unregister(); }));
+          }));
+        }
+      } catch (e) {}
+
+      Promise.all(tasks).catch(function () {}).then(function () {
+        var cleanUrl = location.href.split('#')[0].split('?')[0];
+        window.location.replace(cleanUrl + '?rs_upd=' + Date.now());
+      });
+
+      setTimeout(function () { btn.innerHTML = origHtml; }, 8000);
+    }, true);
+  }
+
   function init() {
     installOfflineSynthFallback();
     updateOfflineBadge();
     guardOfflineForumClicks();
+    hookSystemUpdateButton();
     window.addEventListener('online', updateOfflineBadge);
     window.addEventListener('offline', updateOfflineBadge);
   }
