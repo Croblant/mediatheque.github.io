@@ -35,6 +35,7 @@ const MIME_TYPES = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
   '.abc': 'text/plain; charset=utf-8',
   '.abct': 'text/plain; charset=utf-8',
   '.tunebook': 'text/plain; charset=utf-8',

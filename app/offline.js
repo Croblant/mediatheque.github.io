@@ -68,7 +68,7 @@
         if (!running || durSec <= 0) return;
         var freq = midiToFreq(midiPitch);
         var vel = Math.max(0.05, Math.min(1, (velocity || 90) / 127));
-        var peak = 0.22 * vel;
+        var peak = 0.12 * vel;
 
         var osc1 = ctx.createOscillator();
         var osc2 = ctx.createOscillator();
@@ -183,6 +183,11 @@
       this.init = function (opts) {
         opts = opts || {};
         fallbackVisual = opts.visualObj || null;
+        if ((location.protocol === 'http:' || location.protocol === 'https:') && (!opts.options || !opts.options.soundFontUrl)) {
+          opts = Object.assign({}, opts, {
+            options: Object.assign({ soundFontUrl: 'soundfont/', soundFontVolumeMultiplier: 3 }, opts.options || {})
+          });
+        }
         fallbackOptions = opts.options || {};
         useFallback = false;
 
