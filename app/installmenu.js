@@ -45,6 +45,10 @@
     return isSafari() && /macintosh/i.test(ua) && !(navigator.maxTouchPoints > 1);
   }
 
+  function isFirefox() {
+    return /firefox|fxios/i.test(navigator.userAgent || '');
+  }
+
   // Deja lancee en tant qu'app installee (PWA ou raccourci ecran d'accueil) ?
   function isStandalone() {
     try {
@@ -200,9 +204,33 @@
       '<div class="installText">' + noteHtml + '</div>';
   }
 
+  function populateAndroidInstructions() {
+    var box = document.getElementById('installAndroid');
+    if (!box) return;
+    if (!isFirefox()) return; // conserver les instructions Chrome/i18n par defaut
+    var fr = isFrenchUi();
+    var title = fr ? 'Installer RealSheet avec Firefox (Android)' : 'Install RealSheet with Firefox (Android)';
+    var steps = fr
+      ? '<b>1. Ouvrez le menu de Firefox</b> (icône <strong>&nbsp;⋮&nbsp;</strong> en haut ou en bas à droite)<br><br>' +
+        '<b>2. Choisissez « Installer »</b> (ou <b>« Ajouter à l’écran d’accueil »</b> si « Installer » n’apparaît pas encore)<br><br>' +
+        '<b>3. Confirmez « Ajouter »</b>, puis fermez cet onglet et ouvrez RealSheet depuis son icône.'
+      : '<b>1. Open Firefox’s menu</b> (<strong>&nbsp;⋮&nbsp;</strong> icon)<br><br>' +
+        '<b>2. Tap "Install"</b> (or <b>"Add to Home Screen"</b> if "Install" is not shown yet)<br><br>' +
+        '<b>3. Confirm "Add"</b>, then close this tab and launch RealSheet from its icon.';
+    var note = fr
+      ? 'Si « Ajouter à l’écran d’accueil » ne réagit pas : ouvrez <b>Paramètres Android → Applications → Firefox → Autorisations</b> (ou <i>Autres autorisations</i>) et activez <b>« Raccourcis sur l’écran d’accueil »</b> (<i>Home screen shortcuts</i>). Sans cette autorisation système, Firefox ne peut créer aucun raccourci.<br><br>' +
+        'Conseil : il est tout de même conseillé d’utiliser <b>Chrome</b> (ou un navigateur basé sur Chromium) pour une installation PWA optimale.'
+      : 'If "Add to Home Screen" does nothing: open <b>Android Settings → Apps → Firefox → Permissions</b> (or <i>Other permissions</i>) and enable <b>"Home screen shortcuts"</b>. Without this system permission, Firefox cannot create any shortcut.<br><br>' +
+        'Tip: using <b>Chrome</b> (or a Chromium-based browser) is still recommended for the best PWA installation.';
+    box.innerHTML =
+      '<h2>' + title + '</h2><br>' +
+      '<div class="installText">' + steps + '</div><br><br>' +
+      '<div class="installText">' + note + '</div>';
+  }
+
   // Clic sur l'onglet "Install" : sur Android/Chrome, on declenche tout de
   // suite l'installation (sans ecran intermediaire). Sur Safari (iOS/Mac) :
-  // guide visuel Safari + acces direct au menu Partager si disponible.
+  // guide visuel Safari. Sur Firefox Android : instructions dediees Firefox.
   function openInstallScreen() {
     var plat = mobilePlatform();
     closeSideNav();
@@ -212,6 +240,7 @@
     } else if (deferredPrompt) {
       launchNativeInstall();
     } else {
+      populateAndroidInstructions();
       showScreen('installAndroid');
     }
   }
