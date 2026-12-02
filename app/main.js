@@ -2022,18 +2022,19 @@ function load() {
         n[x(1935, "odVM")]()
     });
     let O = W[$(2606, "uHf0")](W[$(2060, "XrhR")], window);
-    if (W[$(1367, "$uvt")](W[$(1580, "E5Z[")](s), "a") && !O && !k) {
+    // patched: ne pas rediriger hors de l'app sur Firefox Android / navigateurs sans beforeinstallprompt
+    if (false && W[$(1367, "$uvt")](W[$(1580, "E5Z[")](s), "a") && !O && !k) {
         W[$(2698, "%IAm")](tricktrack, W[$(2496, "evC!")], $(2503, "$Dit") + "59"),
         W.YoNDh(P, W[$(1271, "F&3u")](n, W.BlCrB));
         return
     }
     let Q = t.toLowerCase()[$(463, "bKJJ")](W.mquUo) || t[$(3328, "[cTj") + "e"]()[$(1252, "9l[H")](W[$(2005, "Y5Id")]);
-    if (W[$(3444, "Y5Id")](W[$(1114, "tI#]")](s), "i") && !k && Q) {
+    if (false && W[$(3444, "Y5Id")](W[$(1114, "tI#]")](s), "i") && !k && Q) {
         tricktrack(W.XzUMD, "314159265359"),
         W[$(288, "9l[H")](P, W[$(374, "bmf6")](n, W[$(3476, "%IAm")]));
         return
     }
-    if (r || k) {
+    if (true || r || k) {
         let p = document["getElement" + $(937, "d*bF")]($(431, "$uvt") + $(3029, "D*Sp"))[$(1318, "tD*E") + "t"]
           , I = p.match(/(\d+)\./)
           , T = I ? I[1] : $(2040, "[cTj");

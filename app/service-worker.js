@@ -1,5 +1,5 @@
 // Change version to force cache replacement on all clients
-const CACHE_NAME = 'app-cache-v125-v2.7.50';
+const CACHE_NAME = 'app-cache-v125-v2.7.52';
 const SOUNDFONT_CACHE = 'realsheet-soundfonts-v1';
 const NETWORK_TIMEOUT_MS = 3000;   // max wait for network on static files
 const OFFLINE_WINDOW_MS = 15000;   // after a failure, serve from cache first for this long
@@ -253,22 +253,28 @@ self.addEventListener('install', (event) => {
     await cache.put(new Request('main.html'), shellRes.clone());
     await cache.put(new Request('./'), shellRes.clone());
 
-    // 2) Ressources statiques restantes
+    // 2) Ressources statiques restantes par petits lots (évite la saturation réseau sur Firefox Android / hébergeurs)
     const rest = PRECACHE_URLS.filter((u) => u !== 'main.html');
-    await Promise.allSettled(
-      rest.map(async (url) => {
-        try {
-          const res = await fetch(new Request(url, { cache: 'reload' }));
-          if (res && res.ok) {
-            await cache.put(new Request(url), res);
-          } else {
-            console.warn('SW precache skipped:', url, res && res.status);
+    const CONCURRENCY = 6;
+    let idx = 0;
+    async function worker() {
+      while (idx < rest.length) {
+        const url = rest[idx++];
+        let ok = false;
+        for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+          try {
+            const res = await fetch(new Request(url, { cache: 'reload' }));
+            if (res && res.ok) {
+              await cache.put(new Request(url), res);
+              ok = true;
+            }
+          } catch (err) {
+            if (attempt === 1) console.warn('SW precache error:', url, err);
           }
-        } catch (err) {
-          console.warn('SW precache error:', url, err);
         }
-      })
-    );
+      }
+    }
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
     await self.skipWaiting();
   })());
 });
